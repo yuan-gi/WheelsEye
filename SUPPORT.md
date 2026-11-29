@@ -22,10 +22,6 @@
 
 两台设备都要登录同一个 iCloud，并且在系统设置里给 Big!fat!words 开了 iCloud。
 
-### 想要完整版（不受 App Store 限制的功能）和更多形象？
-
-在本仓库提 issue。
-
 ## 联系
 
 在本仓库提 issue：<https://github.com/yuan-gi/WheelsEye/issues>
