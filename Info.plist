@@ -13,14 +13,16 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1</string>
+    <string>1.1</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>打开「读浏览器网址」后，读浏览器当前标签页的网址，给 Big!fat!wheel 认你自选的网站。只在本机用，不上传。</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Watches whether the Claude desktop app is answering. MIT License.</string>
+    <string>Watches whether your AI desktop apps are answering. MIT License.</string>
 </dict>
 </plist>

@@ -45,6 +45,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let status: StatusFile
+    private let apps: [AppWatch]      // 12-23 pet1.6 三家
     private let usage = UsageService()
     private var login: LoginWindowController?
     private var last: UsageSnapshot?
@@ -60,8 +61,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: Self.enabledKey) }
     }
 
-    init(status: StatusFile) {
+    init(status: StatusFile, apps: [AppWatch]) {
         self.status = status
+        self.apps = apps
         super.init()
         let menu = NSMenu()
         menu.delegate = self
@@ -77,11 +79,12 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     private func updateIcon() {
         let name: String
-        switch status.current {
+        // 12-23 pet1.6 三家：哪个在想都是实心眼睛
+        switch apps.contains(where: { $0.on && $0.file.current == "generating" }) ? "generating" : status.current {
         case "generating": name = "eye.fill"
         case "noPermission": name = "eye.trianglebadge.exclamationmark"
         case "notRunning": name = "eye.slash"
-        default: name = "eye"
+        default: name = ClaudeLaunch.needRemind || apps.contains(where: { $0.needRemind }) ? "eye.trianglebadge.exclamationmark" : "eye"      // 12-23 pet1.6
         }
         guard name != iconName else { return }
         iconName = name
@@ -163,10 +166,35 @@ final class MenuBar: NSObject, NSMenuDelegate {
             return it
         }
         _ = add(menu, stateText, nil)
+        for a in apps where a.on { _ = add(menu, a.stateText, nil) }      // 12-23 pet1.6 三家
         if !AXScanner.hasPermission {
             _ = add(menu, "打开辅助功能权限…", #selector(openPermission))
         }
+        // 12-23 pet1.6 后台检测
+        if ClaudeLaunch.ok == false {
+            _ = add(menu, "Claude 切到后台会检测不到，点下面重启一下", nil)
+        }
+        for a in apps where a.on && a.ok == false {      // 12-23 pet1.6 补完
+            _ = add(menu, "\(a.p.name) 全被盖住时会检测不到，点下面重启一下", nil)
+        }
         menu.addItem(.separator())
+        for a in apps where a.on && a.ok == false {      // 12-23 pet1.6 三家：只有 ChatGPT 会到这儿
+            _ = add(menu, "重启 \(a.p.name)（窗口被盖住也能检测思考）", #selector(restartApp(_:)))
+            menu.items.last?.representedObject = a.p.key
+        }
+        _ = add(menu, "重启 Claude（让后台也能检测思考）", #selector(restartClaude))
+        // 12-23 pet1.6 补完：ChatGPT 也算
+        let who = apps.contains { $0.on && $0.p.key == "chatgpt" } ? "Claude、ChatGPT" : "Claude"
+        let auto = add(menu, "自动：\(who) 打开后帮我重启一次", #selector(pickAuto))
+        auto.state = ClaudeLaunch.mode == .auto ? .on : .off
+        let remind = add(menu, "提醒：只冒个泡叫我去点", #selector(pickRemind))
+        remind.state = ClaudeLaunch.mode == .remind ? .on : .off
+        menu.addItem(.separator())
+        if StatusFile.groupDir != nil {      // 12-23 pet1.6 补完
+            let u = add(menu, "读浏览器网址（给桌宠认自选的网站，默认关）", #selector(toggleReadURL))
+            u.state = FrontWindow.readURL ? .on : .off
+            menu.addItem(.separator())
+        }
 
         let adv = NSMenu()
         adv.autoenablesItems = false
@@ -257,6 +285,20 @@ final class MenuBar: NSObject, NSMenuDelegate {
         last = nil
         lastError = nil
         UsageFile.write(nil)
+    }
+
+    // 12-23 pet1.6 后台检测。「自动」「提醒」二选一；点已经打勾的那个 = 都不要
+    @objc private func restartClaude() { ClaudeLaunch.relaunch("菜单") }
+    @objc private func restartApp(_ it: NSMenuItem) {
+        if let a = apps.first(where: { $0.p.key == it.representedObject as? String }) { AppRestart.run(a, "菜单") }
+    }
+    @objc private func pickAuto() { ClaudeLaunch.mode = ClaudeLaunch.mode == .auto ? .off : .auto }
+    @objc private func pickRemind() { ClaudeLaunch.mode = ClaudeLaunch.mode == .remind ? .off : .remind }
+
+    // 12-23 pet1.6 补完
+    @objc private func toggleReadURL() {
+        FrontWindow.readURL.toggle()
+        debugLog("读浏览器网址：\(FrontWindow.readURL ? "开" : "关")")
     }
 
     @objc private func quit() {

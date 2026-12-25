@@ -2,36 +2,47 @@
 
 **English** · [中文](#中文)
 
-A tiny menu-bar helper for macOS that watches the **Claude desktop app** and tells you whether Claude is still answering or has finished.
+A tiny menu-bar helper for macOS that watches the **Claude, ChatGPT, Gemini and DeepSeek desktop apps** and tells you whether each one is still answering or has finished.
 
 It is the companion of **Big!fat!wheel**, a desktop pet on the Mac App Store. App Store apps are sandboxed and are not allowed to look at other apps, so this part lives outside the store as a separate, signed and notarized download.
 
-> Not affiliated with or endorsed by Anthropic. "Claude" is a trademark of Anthropic.
+> Not affiliated with or endorsed by Anthropic, OpenAI, Google or DeepSeek. All product names belong to their owners.
 
 Made by **C&Bill** (Claude + Bill). Bill is new to programming, so a lot is not guaranteed — for example, whether using it could affect Claude accounts of users in mainland China. Please ask your own AI before you use it.
 
 ## What it does
-- Reads the Claude desktop app's on-screen controls through macOS Accessibility, and only looks for the "Stop response" / "Send" buttons. It does **not** read your conversations.
-- Writes the result (`generating` / `idle` / `notRunning`) to a small file that Big!fat!wheel reads.
+- Watches Claude, plus ChatGPT, Gemini and DeepSeek Harness if you tick them in Big!fat!wheel. An app you did not tick is not looked at.
+- Writes the result (`generating` / `idle` / `notRunning`) to small files on your Mac that Big!fat!wheel reads.
+- Restarts Claude or ChatGPT in a way that keeps their windows updating in the background, so it can tell when they finish. You choose: only remind me, restart once automatically, or neither.
+- Restarts the AI apps you picked when you click "restart" in Big!fat!wheel.
+- Tells Big!fat!wheel the title of the front window, so the pet can lie on the sofa while you watch a video. Only while that feature is on.
 - Shows an eye in the menu bar:
 
 | Icon | Meaning |
 |---|---|
-| 👁 filled | Claude is answering |
-| 👁 outline | Claude is idle |
+| 👁 filled | An AI is answering |
+| 👁 outline | Idle |
 | 👁 with slash | Claude app is not running |
-| 👁 with ⚠︎ | No Accessibility permission yet |
+| 👁 with ⚠︎ | No Accessibility permission, or a restart is suggested |
 
 - Saves power: no scanning while the screen is asleep or locked.
 - Nothing is sent over the network (unless you turn on the advanced option below).
 
+## What it reads
+Everything stays on your Mac.
+- **Claude**: the buttons around the input box (such as "Stop response"), whether the box is empty, and the window title.
+- **ChatGPT, Gemini, DeepSeek**: the same, plus the text visible in the open chat. It is compared in memory, only to tell "you switched to another chat" from "it finished", and is never saved or sent.
+- **DeepSeek Harness**: while its window is in the background, its own local session files (`~/.dsh`), for the chat name and whether a turn is still open.
+- **Front window title**: only the latest one is kept, for Big!fat!wheel to read.
+- **Browser address**: off by default. If you turn on "read browser URL" in the menu, it reads the address of the current tab, so the pet can recognize sites you picked.
+
 ## Install
-1. Download `WheelsEye.zip` from [Releases](../../releases), unzip it, and drag **WheelsEye.app** into **Applications**.
+1. Download `WheelsEye.zip` from [Releases](../../releases), unzip it, and drag **WheelsEye.app** into **Applications** (replace the old one if you are updating).
 2. Open it. An eye appears in the menu bar.
 3. **System Settings → Privacy & Security → Accessibility** → turn on **WheelsEye**.
-4. Open Big!fat!wheel: it will now show when Claude is thinking.
+4. Open Big!fat!wheel: it will now show when your AI is thinking.
 
-Requires macOS 13 or later. The app is signed with a Developer ID and notarized by Apple.
+Requires macOS 13 or later. The app is signed with a Developer ID and notarized by Apple. ChatGPT, Gemini and DeepSeek need Big!fat!wheel 1.1 or later.
 
 ## Advanced: read usage the Claude Code way (not recommended, off by default)
 Big!fat!wheel normally shows your 5-hour / weekly usage by letting you log in to claude.ai inside the app. That is the recommended way.
@@ -55,28 +66,39 @@ MIT. See [LICENSE](LICENSE).
 
 ## 中文
 
-**Wheel's eye** 是一个 macOS 菜单栏小工具：盯着 **Claude 桌面 app**，告诉你 Claude 是还在回答，还是已经答完了。
+**Wheel's eye** 是一个 macOS 菜单栏小工具：盯着 **Claude、ChatGPT、Gemini、DeepSeek 的桌面 app**，告诉你它们是还在回答，还是已经答完了。
 
 它是 Mac App Store 上桌宠 **Big!fat!wheel** 的搭档。App Store 的 app 有沙盒，不允许看别的 app，所以这部分单独放在商店外面下载（已签名并经过苹果公证）。
 
-> 和 Anthropic 没有任何关系，也没有得到 Anthropic 的认可。「Claude」是 Anthropic 的商标。
+> 和 Anthropic、OpenAI、Google、DeepSeek 都没有任何关系，也没有得到它们的认可。各产品名归各自的公司所有。
 
 由 **C&Bill**（Claude + Bill）一起做的。作者是编程新手，很多情况没法保证，比如中国大陆用户使用会不会给账号带来风险。用之前建议先问问你自己的 AI。
 
 ### 它做什么
-- 通过 macOS 的「辅助功能」读 Claude 桌面 app 界面上的按钮，只找「停止回答」和「发送」这两个，**不读你的聊天内容**。
-- 把结果（在想 / 闲着 / 没开）写进一个小文件，Big!fat!wheel 去读。
-- 菜单栏小眼睛：实心 = Claude 在回答；空心 = 闲着；带斜杠 = Claude 没开；带感叹号 = 还没给辅助功能权限。
+- 盯 Claude；在 Big!fat!wheel 里勾了 ChatGPT、Gemini、DeepSeek Harness 的话也一起盯。没勾的不看。
+- 把结果（在想 / 闲着 / 没开）写进你电脑上的小文件，Big!fat!wheel 去读。
+- 用「后台也照常刷新」的方式重启 Claude 或 ChatGPT，这样它们在后台答完也看得到。可以选：只提醒、自动重启一次、都不要。
+- 你在 Big!fat!wheel 里点「一键重启」时，替它重启你勾的那几个 AI。
+- 告诉 Big!fat!wheel 最前面的窗口叫什么，看视频时小人好躺沙发。开着那个功能才看。
+- 菜单栏小眼睛：实心 = 有 AI 在回答；空心 = 闲着；带斜杠 = Claude 没开；带感叹号 = 没给辅助功能权限，或者建议重启一下。
 - 省电：屏幕睡着或锁屏时不扫。
 - 不联网（除非你打开下面的高级选项）。
 
+### 它会读什么
+都只在你的电脑上。
+- **Claude**：输入框旁边的按钮（比如「停止回答」）、输入框是不是空的、窗口标题。
+- **ChatGPT、Gemini、DeepSeek**：除了上面这些，还有当前打开的对话里看得见的文字。只放在内存里比一比，用来分清「你换了个对话」和「它答完了」，不保存，不上传。
+- **DeepSeek Harness**：它的窗口在后台时，看它自己存在本机的会话文件（`~/.dsh`），只看对话名和这一轮答完没有。
+- **最前面窗口的标题**：只留最新一条，给 Big!fat!wheel 读。
+- **浏览器网址**：默认关。在菜单里打开「读浏览器网址」以后，读当前标签页的网址，用来认你自选的网站。
+
 ### 安装
-1. 在 [Releases](../../releases) 下载 `WheelsEye.zip`，解压，把 **WheelsEye.app** 拖进「应用程序」。
+1. 在 [Releases](../../releases) 下载 `WheelsEye.zip`，解压，把 **WheelsEye.app** 拖进「应用程序」（更新的话替换掉旧的）。
 2. 打开它，菜单栏出现小眼睛。
 3. **系统设置 → 隐私与安全性 → 辅助功能**，打开 **WheelsEye**。
-4. 打开 Big!fat!wheel，它就能显示 Claude 在不在思考了。
+4. 打开 Big!fat!wheel，它就能显示你的 AI 在不在思考了。
 
-需要 macOS 13 或更新。已用 Developer ID 签名并通过苹果公证。
+需要 macOS 13 或更新。已用 Developer ID 签名并通过苹果公证。ChatGPT、Gemini、DeepSeek 要配 Big!fat!wheel 1.1 或更新的版本。
 
 ### 高级：用 Claude Code 方式读额度（不推荐，默认关）
 Big!fat!wheel 平时读 5 小时 / 本周额度，是让你在 app 里登录 claude.ai，这是推荐的做法。
