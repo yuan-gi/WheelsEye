@@ -15,6 +15,7 @@ Made by **C&Bill** (Claude + Bill). Bill is new to programming, so a lot is not 
 - Writes the result (`generating` / `idle` / `notRunning`) to small files on your Mac that Big!fat!wheel reads.
 - Restarts Claude or ChatGPT in a way that keeps their windows updating in the background, so it can tell when they finish. You choose: only remind me, restart once automatically, or neither.
 - Restarts the AI apps you picked when you click "restart" in Big!fat!wheel.
+- Reads your ChatGPT usage (5-hour and weekly) if you choose to see it in Big!fat!wheel. Off by default.
 - Tells Big!fat!wheel the title of the front window, so the pet can lie on the sofa while you watch a video. Only while that feature is on.
 - Shows an eye in the menu bar:
 
@@ -26,13 +27,14 @@ Made by **C&Bill** (Claude + Bill). Bill is new to programming, so a lot is not 
 | 👁 with ⚠︎ | No Accessibility permission, or a restart is suggested |
 
 - Saves power: no scanning while the screen is asleep or locked.
-- Nothing is sent over the network (unless you turn on the advanced option below).
+- Wheel's eye itself sends nothing over the network (unless you turn on the advanced option below). When you choose to see ChatGPT usage, OpenAI's own program inside the ChatGPT app asks OpenAI for the numbers.
 
 ## What it reads
 Everything stays on your Mac.
 - **Claude**: the buttons around the input box (such as "Stop response"), whether the box is empty, and the window title.
 - **ChatGPT, Gemini, DeepSeek**: the same, plus the text visible in the open chat. It is compared in memory, only to tell "you switched to another chat" from "it finished", and is never saved or sent.
 - **DeepSeek Harness**: while its window is in the background, its own local session files (`~/.dsh`), for the chat name and whether a turn is still open.
+- **ChatGPT usage** (only if you choose it in Big!fat!wheel): every 5 minutes, and right after ChatGPT finishes, it starts the `codex app-server` program that ships inside the ChatGPT Mac app, asks whether you are signed in and how much of your limits is used, then closes it. It keeps the percentages, the reset times and the plan name. It never sees your password or login token, and does not save your email.
 - **Front window title**: only the latest one is kept, for Big!fat!wheel to read.
 - **Browser address**: off by default. If you turn on "read browser URL" in the menu, it reads the address of the current tab, so the pet can recognize sites you picked.
 
@@ -42,7 +44,7 @@ Everything stays on your Mac.
 3. **System Settings → Privacy & Security → Accessibility** → turn on **WheelsEye**.
 4. Open Big!fat!wheel: it will now show when your AI is thinking.
 
-Requires macOS 13 or later. The app is signed with a Developer ID and notarized by Apple. ChatGPT, Gemini and DeepSeek need Big!fat!wheel 1.1 or later.
+Requires macOS 13 or later. The app is signed with a Developer ID and notarized by Apple. ChatGPT, Gemini and DeepSeek need Big!fat!wheel 1.1 or later. ChatGPT usage needs Big!fat!wheel 1.1.1 or later and the ChatGPT Mac app, signed in.
 
 ## Advanced: read usage the Claude Code way (not recommended, off by default)
 Big!fat!wheel normally shows your 5-hour / weekly usage by letting you log in to claude.ai inside the app. That is the recommended way.
@@ -79,16 +81,18 @@ MIT. See [LICENSE](LICENSE).
 - 把结果（在想 / 闲着 / 没开）写进你电脑上的小文件，Big!fat!wheel 去读。
 - 用「后台也照常刷新」的方式重启 Claude 或 ChatGPT，这样它们在后台答完也看得到。可以选：只提醒、自动重启一次、都不要。
 - 你在 Big!fat!wheel 里点「一键重启」时，替它重启你勾的那几个 AI。
+- 你在 Big!fat!wheel 里选了看 GPT 的额度时，读 ChatGPT 的 5 小时和本周额度。默认不读。
 - 告诉 Big!fat!wheel 最前面的窗口叫什么，看视频时小人好躺沙发。开着那个功能才看。
 - 菜单栏小眼睛：实心 = 有 AI 在回答；空心 = 闲着；带斜杠 = Claude 没开；带感叹号 = 没给辅助功能权限，或者建议重启一下。
 - 省电：屏幕睡着或锁屏时不扫。
-- 不联网（除非你打开下面的高级选项）。
+- Wheel's eye 自己不联网（除非你打开下面的高级选项）。选了看 GPT 额度时，是 ChatGPT app 里 OpenAI 自己的程序去问 OpenAI 要数字。
 
 ### 它会读什么
 都只在你的电脑上。
 - **Claude**：输入框旁边的按钮（比如「停止回答」）、输入框是不是空的、窗口标题。
 - **ChatGPT、Gemini、DeepSeek**：除了上面这些，还有当前打开的对话里看得见的文字。只放在内存里比一比，用来分清「你换了个对话」和「它答完了」，不保存，不上传。
 - **DeepSeek Harness**：它的窗口在后台时，看它自己存在本机的会话文件（`~/.dsh`），只看对话名和这一轮答完没有。
+- **ChatGPT 的额度**（在 Big!fat!wheel 里选了才读）：每 5 分钟、以及 ChatGPT 刚答完时，打开 ChatGPT 的 Mac app 自带的 `codex app-server`，问一句登录了没有、额度用了多少，问完就关掉。只留百分比、重置时间和套餐名。看不到密码和登录凭证，也不保存你的邮箱。
 - **最前面窗口的标题**：只留最新一条，给 Big!fat!wheel 读。
 - **浏览器网址**：默认关。在菜单里打开「读浏览器网址」以后，读当前标签页的网址，用来认你自选的网站。
 
@@ -98,7 +102,7 @@ MIT. See [LICENSE](LICENSE).
 3. **系统设置 → 隐私与安全性 → 辅助功能**，打开 **WheelsEye**。
 4. 打开 Big!fat!wheel，它就能显示你的 AI 在不在思考了。
 
-需要 macOS 13 或更新。已用 Developer ID 签名并通过苹果公证。ChatGPT、Gemini、DeepSeek 要配 Big!fat!wheel 1.1 或更新的版本。
+需要 macOS 13 或更新。已用 Developer ID 签名并通过苹果公证。ChatGPT、Gemini、DeepSeek 要配 Big!fat!wheel 1.1 或更新的版本。看 GPT 的额度要 Big!fat!wheel 1.1.1 或更新的版本，还要装着 ChatGPT 的 Mac app 并且登录了。
 
 ### 高级：用 Claude Code 方式读额度（不推荐，默认关）
 Big!fat!wheel 平时读 5 小时 / 本周额度，是让你在 app 里登录 claude.ai，这是推荐的做法。

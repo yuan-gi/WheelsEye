@@ -78,6 +78,7 @@ final class AXScanner {
         var msgs = 0                    // 消息下面的 Copy / Edit / Retry 有几个（全扫才填）。一个都没有 = 聊天内容还没画出来
         var title: String?              // 停止按钮所在窗口的标题（全扫才填）
         var composers: [(title: String, el: AXUIElement)] = []   // 看到的输入框（全扫才填）
+        var sendsAt: [(title: String, el: AXUIElement)] = []     // 每个发送按钮那一块、在哪个窗口（12-25 pet1.8）
     }
 
     private static let attrs = [kAXRoleAttribute, kAXChildrenAttribute, kAXDescriptionAttribute,
@@ -189,7 +190,9 @@ final class AXScanner {
         let justGone = Date().timeIntervalSince(lastStopSeen) < 2      // 12-23 pet1.6：停止按钮刚没，马上扫，别等 1.5 秒（你可能立刻就开始打字了）
         let needFull = generating ? (spotSays != true && sinceFull > (idleSince != nil || justGone || (away && fresh) ? 0.7 : 1.5))
                                   : ((spotSays == nil && sinceFull > (bare && !fresh ? 3 : 1.5)) || (fresh && spotSays != true && sinceFull > 0.7))
-        if needFull || sinceFull > (generating ? 4 : 8) {      // 12-23 pet1.6：闲着时 12 秒改 8 秒（现在闲着时平时只看输入框那一小块，省得多）
+        // 12-23 pet1.6：闲着时 12 秒改 8 秒（现在闲着时平时只看输入框那一小块，省得多）。12-25 pet1.8：开着两个窗口时 4 秒，平时只盯得住其中一个
+        let many = titles.count > 1
+        if needFull || sinceFull > (generating || many ? 4 : 8) {
             lastFull = Date()
             // 11-13：先在输入框附近找（几百个元素、几十毫秒），找到停止/发送按钮就不用全扫。
             // 对话一长整棵树 2.5 万个元素，以前全扫一次 10 秒~18 分钟，期间检测完全停摆（12 天累计 46 小时）
@@ -199,12 +202,15 @@ final class AXScanner {
             var scan = quick
             // 12-23 pet1.6：在思考时，快扫说「只有发送」要再全扫一遍才信（焦点在弹窗、别的输入框里时，停止按钮可能在别处）。
             // 刚看到过停止按钮、你又在打字的那 45 秒反正不报想完（见下面），就不多扫了
-            let typing = !away && sendHidden && Date().timeIntervalSince(lastStopSeen) < 45
-            if allowFull && (quick == nil || (generating && quick?.stop == false && !typing)) {
+            // 12-25 pet1.8：快扫只看焦点在的那个窗口。你在另一个窗口里打字时，它看到的发送按钮不是正在答的这个对话的，不算
+            let here = quick.map { onlyMine($0, titles).sends > 0 } ?? false
+            let typing = !away && here && sendHidden && Date().timeIntervalSince(lastStopSeen) < 45
+            if allowFull && (quick == nil || (quick?.stop == false && (generating ? !typing : many))) {
                 let f = fullScan(app)
                 if quick == nil || f.stop || !f.capped { scan = f }
             }
-            guard let r = scan else { return }
+            guard var r = scan else { return }
+            if generating && !away && !r.stop { r = onlyMine(r, titles) }      // 12-25 pet1.8：别的窗口里的发送按钮、输入框不算
             if r.capped && !generating { fullBackoffUntil = Date().addingTimeInterval(30) }
             bare = !r.stop && r.sends == 0 && r.composers.isEmpty
             if r.stop {
@@ -364,10 +370,31 @@ final class AXScanner {
         return ["copy", "edit", "retry", "复制", "编辑", "重试"].contains { l == $0 || l.hasPrefix($0 + " | ") }
     }
 
-    /// 还是刚才在回答的那个对话吗。标题长这样：「对话名 — Claude」；新对话一开始没名字，答的过程中才起，所以没名字的都算是
+    /// 还是刚才在回答的那个对话吗。标题长这样：「对话名 — Claude」；新对话一开始没名字，答的过程中才起，所以没名字的都算是。
+    /// 12-25 pet1.8：单独拉出来的窗口，标题只有「对话名」，后面没有「 — Claude」，以前会当成没名字的
     private func sameChat(_ t: String) -> Bool {
-        if t.isEmpty || genTitle.isEmpty || t == genTitle { return true }
-        return !genTitle.contains(" — ") || genTitle.hasPrefix("New ") || genTitle.hasPrefix("Untitled")
+        let a = chatName(genTitle), b = chatName(t)
+        if a.isEmpty || b.isEmpty || a == b { return true }
+        return a == "Claude" || a.hasPrefix("New ") || a.hasPrefix("Untitled")
+    }
+
+    private func chatName(_ t: String) -> String {
+        let tail = " — Claude"
+        return t.hasSuffix(tail) ? String(t.dropLast(tail.count)) : t
+    }
+
+    /// 12-25 pet1.8：开着两个 Claude 窗口时，只留正在回答的那个窗口里的发送按钮和输入框。
+    /// 19:12 Bill：早答完了小人还在想——另一个窗口的输入框里有没发的字，那个「发送」按钮被当成他正在这边打字，每次都多等 45 秒
+    private func onlyMine(_ r: Scan, _ titles: [String]) -> Scan {
+        guard titles.count > 1 else { return r }
+        let exact = !genTitle.isEmpty && titles.contains(genTitle)      // 同一个对话开了两个窗口时，也分得清是哪个
+        let mine: (String) -> Bool = { t in exact ? t == self.genTitle : self.sameChat(t) }
+        var x = r
+        let s = r.sendsAt.filter { mine($0.title) }
+        x.sends = s.count
+        x.spot = s.first?.el
+        x.composers = r.composers.filter { mine($0.title) }
+        return x
     }
 
     /// 扫到「停止和发送都没有」时：输入框在不在。两种情况不算，返回 nil：
@@ -519,7 +546,9 @@ final class AXScanner {
                     lastQuickLog = Date()
                     debugLog("快扫（\(name)）：从输入框往上 \(level) 层找到，\(n) 个元素，\(Int(Date().timeIntervalSince(t0) * 1000))ms，\(stopSpot != nil ? "有停止按钮" : "只有发送按钮")")
                 }
-                return Scan(stop: stopSpot != nil, spot: stopSpot ?? sendSpot, windows: 1, sends: sends)
+                var got = Scan(stop: stopSpot != nil, spot: stopSpot ?? sendSpot, windows: 1, sends: sends)
+                if let s = sendSpot { got.sendsAt = [(windowTitle(s) ?? "", s)] }      // 12-25 pet1.8
+                return got
             }
             if Date().timeIntervalSince(t0) > 0.6 { break }
         }
@@ -571,6 +600,7 @@ final class AXScanner {
         var sendSpot: AXUIElement? = nil
         var stopCount = 0
         var sendCount = 0
+        var sendWin: [(Int, AXUIElement)] = []            // 12-25 pet1.8：发送按钮在第几个窗口
         var stops: [String] = []
         var winTitle: [Int: String] = [:]
         var stopWindow: Int?                              // 12-23 pet1.6
@@ -606,6 +636,7 @@ final class AXScanner {
                     }
                 } else if c == 2 {
                     sendCount += 1
+                    sendWin.append((item.3, item.2 ?? item.1 ?? item.0))
                     if sendSpot == nil { sendSpot = item.2 ?? item.1 ?? item.0 }
                 }
             }
@@ -617,12 +648,14 @@ final class AXScanner {
         // 在思考 / 看到停止按钮时每次都记（以前 60 秒才记一条，会把「没看到」的扫描藏起来）
         if generating || stopCount > 0 || Date().timeIntervalSince(lastStatsLog) > 60 {
             lastStatsLog = Date()
-            var line = "全扫描（\(name)）：窗口 \(roots.count) 个\(usedCached ? "（用上次记下的，系统列不出）" : "")，元素 \(n) 个\(capped ? "（撞上限没扫完）" : "")，用时 \(ms)ms，停止按钮 \(stopCount) 个，发送按钮 \(sendCount) 个，输入框 \(fields.count) 个（别的 \(others.count) 个），消息按钮 \(msgs) 个"
+            let at = roots.count > 1 && sendCount > 0 ? "（在窗口" + sendWin.map { String($0.0) }.joined(separator: "、") + "）" : ""
+            var line = "全扫描（\(name)）：窗口 \(roots.count) 个\(usedCached ? "（用上次记下的，系统列不出）" : "")，元素 \(n) 个\(capped ? "（撞上限没扫完）" : "")，用时 \(ms)ms，停止按钮 \(stopCount) 个，发送按钮 \(sendCount) 个\(at)，输入框 \(fields.count) 个（别的 \(others.count) 个），消息按钮 \(msgs) 个"
             if generating && stopCount == 0 { line += "，标题「\(titles.joined(separator: "」「"))」，刚才在答的是「\(genTitle)」" }
             for st in stops { line += "\n    " + st }
             debugLog(line)
         }
         return Scan(stop: stopSpot != nil, spot: stopSpot ?? sendSpot, capped: capped, windows: roots.count, sends: sendCount,
-                    count: n, msgs: msgs, title: stopWindow.map { titles[$0] }, composers: fields.map { (titles[$0.0], $0.1) })
+                    count: n, msgs: msgs, title: stopWindow.map { titles[$0] }, composers: fields.map { (titles[$0.0], $0.1) },
+                    sendsAt: sendWin.map { (titles[$0.0], $0.1) })
     }
 }

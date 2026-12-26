@@ -3,15 +3,16 @@ import Cocoa
 // 12-23 pet1.6：ChatGPT / Gemini / DeepSeek 一家一份：找它的进程、开检测、写状态文件。
 // 桌宠右键「盯哪几个 app」里勾了才看，没勾的不碰（读它的界面要花它一点电）。
 
-/// 桌宠要什么。它写在 watch_apps.json 里：{"v": 1, "apps": ["claude", "chatgpt"], "front": 1, "t": 写的时间}
+/// 桌宠要什么。它写在 watch_apps.json 里：{"v": 1, "apps": ["claude", "chatgpt"], "front": 1, "gpt": 1, "gptAt": 0, "t": 写的时间}
+/// gpt = 要不要读 GPT 额度，gptAt = 上次点「立即刷新」的时间（GPTUsage.swift，12-25 pet1.8）
 /// apps = 勾了哪几个 app；front = 要不要替它看最前面的窗口（FrontWindow.swift，12-23 pet1.6 补完）
 /// 自装版写在 ~/Library/Application Support/ClaudePet，商店版写在共享文件夹，两边合起来算。
 /// 桌宠每 5 分钟重写一次；超过半小时没写 = 桌宠没开了，就不看了
 enum WatchList {
     static let name = "watch_apps.json"
 
-    static func read() -> (apps: Set<String>, front: Bool) {
-        var r: (apps: Set<String>, front: Bool) = ([], false)
+    static func read() -> (apps: Set<String>, front: Bool, gpt: Bool, gptAt: Double) {
+        var r: (apps: Set<String>, front: Bool, gpt: Bool, gptAt: Double) = ([], false, false, 0)
         for dir in [StatusFile.dir, StatusFile.groupDir].compactMap({ $0 }) {
             guard let d = FileManager.default.contents(atPath: dir.appendingPathComponent(name).path),
                   let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
@@ -19,6 +20,8 @@ enum WatchList {
                   let apps = j["apps"] as? [String] else { continue }
             r.apps.formUnion(apps)
             if (j["front"] as? Int) == 1 { r.front = true }
+            if (j["gpt"] as? Int) == 1 { r.gpt = true }
+            r.gptAt = max(r.gptAt, j["gptAt"] as? Double ?? 0)
         }
         return r
     }

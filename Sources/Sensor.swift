@@ -111,6 +111,8 @@ final class SensorDelegate: NSObject, NSApplicationDelegate {
     let status = StatusFile()
     let apps = AppProfile.all.map { AppWatch($0) }      // 12-23 pet1.6 三家
     let front = FrontWindow()      // 12-23 pet1.6 补完
+    let gpt = GPTUsage()           // 12-25 pet1.8：GPT 额度
+    private var gptWas = ""
     var menuBar: MenuBar?   // 11-27 pet0.0
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -121,7 +123,7 @@ final class SensorDelegate: NSObject, NSApplicationDelegate {
             debugLog("Wheel's eye 已经在跑了，这个退出")
             exit(0)
         }
-        debugLog("Wheel's eye 启动（v\(sensorVersion)，12-25 pet1.8，\(Bundle.main.bundleIdentifier ?? "?")）。辅助功能权限：\(AXScanner.hasPermission ? "有" : "没有")")
+        debugLog("Wheel's eye 启动（v\(sensorVersion)，12-25 两个窗口，\(Bundle.main.bundleIdentifier ?? "?")）。辅助功能权限：\(AXScanner.hasPermission ? "有" : "没有")")
         if !AXScanner.hasPermission { AXScanner.promptPermission() }
 
         _ = ScreenState.shared     // 11-26：开始听屏幕睡/锁（要在主线程建）
@@ -158,6 +160,11 @@ final class SensorDelegate: NSObject, NSApplicationDelegate {
         let want = WatchList.read()
         for a in apps { a.sync(want.apps.contains(a.p.key)) }
         front.set(want.front)
+        gpt.sync(want.gpt, askedAt: want.gptAt)
+        if let c = apps.first(where: { $0.p.key == "chatgpt" }) {      // 它刚答完：额度多半变了
+            if gptWas == "generating" && c.file.current != "generating" { gpt.soon() }
+            gptWas = c.file.current
+        }
     }
 
     /// 12-23 pet1.6 补完：桌宠要重启 ChatGPT（商店版在沙盒里，Claude 也关不了）→ 它放一个 restart_app.request，里面写重启谁，这里看到就办
