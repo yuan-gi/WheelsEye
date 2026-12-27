@@ -13,6 +13,7 @@ import Cocoa
 //   lastDone   最近一次想完的时间（没有就是 0）——桌宠靠它不漏掉很短的一次思考
 //   remind     不是 0 = 要桌宠冒泡提醒重启它（数字 = 进程号，每个只冒一次）；plain 1 = 普通方式打开的，被盖住会停住（12-23 pet1.6 补完）
 //   quiet      1 = 这次变成 idle 不是想完了，是换到了一个没在思考的对话（12-23 只看眼前）——桌宠不冒「思考完成」
+//   blur       上次「看不清了，不知道想完没有」的时间，没有就是 0（12-27 pet2.2）——桌宠冒一句
 //   updated    最后写的时间，每 3 秒更新一次（心跳），桌宠超过 10 秒没看到更新就当小程序没开
 // 时间都是 1970 年起的秒数。先写临时文件再换过去，桌宠不会读到写了一半的。
 // 以后上架：换成 App Group 共享文件夹，只改 StatusFile.dir。
@@ -49,8 +50,9 @@ final class StatusFile {
     private var lastStart: Date?
     private var lastDone: Date?
     private var quiet = false      // 12-23 pet1.6
+    private var blur: Date?        // 12-27 pet2.2
 
-    func set(_ s: AXScanner.Status, quiet q: Bool = false) {
+    func set(_ s: AXScanner.Status, quiet q: Bool = false, blur b: Date? = nil) {
         let name: String
         switch s {
         case .generating: name = "generating"
@@ -58,6 +60,7 @@ final class StatusFile {
         case .notRunning: name = "notRunning"
         case .noPermission: name = "noPermission"
         }
+        if let b = b { blur = b }
         guard name != state else { return }
         let now = Date()
         if name == "generating" { lastStart = now }
@@ -77,6 +80,7 @@ final class StatusFile {
             "lastStart": t(lastStart),
             "lastDone": t(lastDone),
             "quiet": quiet ? 1 : 0,
+            "blur": t(blur),
             "updated": Date().timeIntervalSince1970,
             "plain": (fileName == Self.claude ? ClaudeLaunch.ok == false : plain) ? 1 : 0,
             "remind": fileName != Self.claude ? remind : ClaudeLaunch.needRemind ? Int(ClaudeLaunch.pid) : 0,      // 12-23 pet1.6：不是 0 = 桌宠冒泡提醒重启 Claude，每个数只冒一次
@@ -123,13 +127,13 @@ final class SensorDelegate: NSObject, NSApplicationDelegate {
             debugLog("Wheel's eye 已经在跑了，这个退出")
             exit(0)
         }
-        debugLog("Wheel's eye 启动（v\(sensorVersion)，12-25 两个窗口，\(Bundle.main.bundleIdentifier ?? "?")）。辅助功能权限：\(AXScanner.hasPermission ? "有" : "没有")")
+        debugLog("Wheel's eye 启动（v\(sensorVersion)，12-27 看不清会说，\(Bundle.main.bundleIdentifier ?? "?")）。辅助功能权限：\(AXScanner.hasPermission ? "有" : "没有")")
         if !AXScanner.hasPermission { AXScanner.promptPermission() }
 
         _ = ScreenState.shared     // 11-26：开始听屏幕睡/锁（要在主线程建）
-        status.write()
+        if AXScanner.hasPermission { status.write() } else { status.set(.noPermission) }      // 12-27 pet2.2：一上来就说没权限，不然头一秒写的是「没开」，桌宠的单子会当成有权限
         menuBar = MenuBar(status: status, apps: apps)
-        scanner.onStatus = { [weak self] s in self?.status.set(s, quiet: self?.scanner.quiet ?? false) }    // 回到主线程才调
+        scanner.onStatus = { [weak self] s in self?.status.set(s, quiet: self?.scanner.quiet ?? false, blur: self?.scanner.blurAt) }    // 回到主线程才调
         scanner.start()
         refreshPid()
         syncApps()

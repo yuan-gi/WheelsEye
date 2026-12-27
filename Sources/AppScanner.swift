@@ -24,7 +24,10 @@ struct AppProfile {
     let webTitle: Bool          // 对话名在网页那一层
     let web: Bool               // 网页壳子，要先请它把界面结构给出来
 
-    static let all: [AppProfile] = [
+    static let all = every.filter { !closed.contains($0.key) }
+    /// 先关着的几家：桌宠叫它盯也不盯（12-26 Bill：Gemini 先关掉，代码留着）。开回来 = 改成 []
+    static let closed: Set<String> = ["gemini"]
+    static let every: [AppProfile] = [
         AppProfile(key: "chatgpt", name: "ChatGPT", bundles: ["com.openai.codex", "com.openai.chat"], file: "gpt_status.json",
                    field: ["chatgpt", "codex"],
                    stops: ["停止", "停止生成", "停止回答", "stop", "stop generating", "stop streaming", "stop answering", "stop response"], queues: [],

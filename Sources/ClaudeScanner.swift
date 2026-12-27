@@ -27,6 +27,9 @@ final class AXScanner {
     var onStatus: ((Status) -> Void)?
     /// 12-23 pet1.6：true = 刚才变成闲着不是答完了，是你换到了一个没在思考的对话。在主线程上改，onStatus 之前就改好
     private(set) var quiet = false
+    /// 12-27 pet2.2：上次「看不清了，不知道想完没有」是什么时候。在主线程上改
+    private(set) var blurAt: Date?
+    private var awakeSince = Date()       // 屏幕这回亮了多久（只在 queue 上用）
 
     private let queue = DispatchQueue(label: "claudepet.sensor.scanner", qos: .utility)
     private var timer: DispatchSourceTimer?
@@ -103,14 +106,15 @@ final class AXScanner {
         queue.async { [weak self] in self?.targetPid = p }
     }
 
-    private func report(_ s: Status, quiet q: Bool = false) {
+    private func report(_ s: Status, quiet q: Bool = false, blur: Bool = false) {
         if let r = reported, r == s { return }
         reported = s
         let names: [Status: String] = [.notRunning: "没开/没勾", .noPermission: "没有权限", .idle: "闲着", .generating: "在思考"]
-        debugLog("思考检测（\(name)）→ \(names[s] ?? "")\(q ? "（换了对话，不是答完）" : "")")
+        debugLog("思考检测（\(name)）→ \(names[s] ?? "")\(blur ? "（看不清，不知道答完没有）" : q ? "（换了对话，不是答完）" : "")")
         let cb = onStatus
         DispatchQueue.main.async { [weak self] in
             self?.quiet = q
+            if blur { self?.blurAt = Date() }
             cb?(s)
         }
     }
@@ -122,7 +126,7 @@ final class AXScanner {
             return
         }
         // 11-26：屏幕睡了/锁了不扫（日志：整夜全扫描一次 15 分钟，还把 Claude 的界面进程拖得很忙）
-        if ScreenState.shared.idle { return }
+        if ScreenState.shared.idle { awakeSince = Date(); return }
         guard targetPid != 0 else {
             appEl = nil
             hotSpot = nil
@@ -259,8 +263,11 @@ final class AXScanner {
             evidence = spotSays
         }
         // 11-13 兜底：在思考状态下，5 分钟一次停止按钮都没看到、扫描又一直说明不了 → 当答完了，不再永远卡在思考
-        if evidence == nil && generating && Date().timeIntervalSince(lastStopSeen) > 300 {
-            debugLog("思考检测（\(name)）：5 分钟没看到停止按钮、扫描也说明不了 → 按答完处理")
+        // 12-27 pet2.2：这不是看到它答完了，是看不清 → 不报「想完了」，桌宠说一声。屏幕睡着的时候不算在 5 分钟里
+        var lost = false
+        if evidence == nil && generating && Date().timeIntervalSince(max(lastStopSeen, awakeSince)) > 300 {
+            debugLog("思考检测（\(name)）：5 分钟没看到停止按钮、扫描也说明不了 → 当它闲着")
+            lost = !emptySeen && idleSince == nil
             evidence = false
             idleSince = Date().addingTimeInterval(-10)
         }
@@ -298,7 +305,7 @@ final class AXScanner {
             if Date().timeIntervalSince(t) >= 2 {     // Bill 11-01：3 秒改 2 秒
                 generating = false
                 idleSince = nil
-                report(.idle, quiet: away)      // 12-23 pet1.6：换了对话不算答完
+                report(.idle, quiet: away || lost, blur: lost)      // 12-23 pet1.6：换了对话不算答完
             }
         }
     }
